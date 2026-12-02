@@ -53,14 +53,25 @@ class LegalEntitiesVerify(LegalEntities):
 
     def verify_detail_field(self, section, label, expected):
 
-        field = section.locator(".detail-tiles > div").filter(
-            has=self.page.locator("dt", has_text=label))
+    field = section.locator(".detail-tiles > div").filter(
+        has=self.page.locator("dt", has_text=label)
+    )
 
-        expect(field.locator("dd")).to_have_text(str(expected))
+    actual = field.locator("dd").inner_text().strip()
+    expected = str(expected).strip()
 
-    # ----------------------------------------
-    # Overview Verification
-    # ----------------------------------------
+    if label == "Effective from":
+        from datetime import datetime
+
+        expected_date = datetime.strptime(expected, "%d %b %Y").date()
+        actual_date = datetime.strptime(actual, "%b %d, %Y").date()
+
+        assert actual_date == expected_date, (
+            f"{label}: Expected {expected_date}, but got {actual_date}"
+        )
+
+    else:
+        expect(field.locator("dd")).to_have_text(expected)
 
     def verify_entity_overview(self, data):
 

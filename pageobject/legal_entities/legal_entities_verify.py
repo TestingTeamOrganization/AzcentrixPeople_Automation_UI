@@ -51,7 +51,23 @@ class LegalEntitiesVerify(LegalEntities):
     # Reusable Detail Field Assertion
     # ----------------------------------------
 
-    def verify_detail_field(self, section, label, expected):
+    from datetime import datetime
+
+def verify_detail_field(self, section, label, expected):
+    field = section.locator(".detail-tiles > div").filter(
+        has=self.page.locator("dt", has_text=label)
+    )
+
+    actual = field.locator("dd").inner_text().strip()
+
+    if label == "Effective from":
+        expected_date = datetime.strptime(str(expected), "%d %b %Y").date()
+        actual_date = datetime.strptime(actual, "%b %d, %Y").date()
+        assert actual_date == expected_date, (
+            f"Expected {expected_date}, got {actual_date}"
+        )
+    else:
+        expect(field.locator("dd")).to_have_text(str(expected))
 
         field = section.locator(".detail-tiles > div").filter(
             has=self.page.locator("dt", has_text=label))

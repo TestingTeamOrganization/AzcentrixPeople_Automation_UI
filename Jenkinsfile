@@ -1,18 +1,22 @@
-    // =====================================================================
-//  Azcentrix People UI Automation - Jenkins pipeline (Windows agent)
+// =====================================================================
+//  Azcentrix People UI Automation - Jenkins pipeline (Linux agent + Docker)
 //
-//  Run it: Jenkins job -> "Build with Parameters" -> pick the choices.
-//  Credentials used (create once in Jenkins, see docs/JENKINS_SETUP.md):
-//    - github-ssh-key        SSH Username with private key   (clone from GitHub)
-//    - azcentrix-env-file    Secret file (.env)              (test logins and URLs)
+//  Tests run inside the official Playwright image, so the agent only needs
+//  Docker (the jenkins user must be in the docker group). Python, browsers,
+//  Google Chrome, Microsoft Edge and xvfb all come from the image.
+//
+//  Jenkins needs:
+//    - Credentials: github-ssh-key        SSH Username with private key
+//                   azcentrix-env-file    Secret file (.env)
+//    - Plugins:     Allure Jenkins Plugin, JUnit
+//    - Tool:        Manage Jenkins -> Tools -> Allure Commandline,
+//                   name "allure", "Install automatically"
 // =====================================================================
 
 pipeline {
 
-    //agent { label 'windows' }     // label of the Jenkins Windows agent that has Python 3.12 installed
     agent any
 
-    // ---------- CHOICE PARAMETERS (what DevOps picks at build time) ----------
     parameters {
         choice(name: 'ENVIRONMENT', choices: ['testing', 'dev'],
                description: 'Server to test against (testing = default)')
@@ -30,12 +34,11 @@ pipeline {
                description: 'Git branch to test')
     }
 
-    // ---------- FIXED SETTINGS (change only if the repo or server moves) ----------
     environment {
         GIT_URL        = 'git@github.com:TestingTeamOrganization/AzcentrixPeople_Automation_UI.git'
         GIT_CREDS_ID   = 'github-ssh-key'
         ENV_FILE_CREDS = 'azcentrix-env-file'
-        PYTHON_VERSION = '3.12'
+        TEST_IMAGE     = 'azcentrix-ui-tests:pw-1.65.0'
     }
 
     options {
@@ -43,18 +46,15 @@ pipeline {
         skipDefaultCheckout()
         timeout(time: 90, unit: 'MINUTES')
         buildDiscarder(logRotator(numToKeepStr: '20'))
-        disableConcurrentBuilds()   // two runs at once would share the test logins
+        disableConcurrentBuilds()
     }
 
-    // Poll GitHub every 5 minutes; a build starts when new code is pushed.
-    // (Optional, faster: install the GitHub plugin and use a webhook instead.)
     triggers {
         pollSCM('H/5 * * * *')
     }
 
     stages {
 
-        // ---------------------------------------------------------------
         stage('1. Checkout from GitHub') {
             steps {
                 git branch: "${params.BRANCH}",
@@ -63,65 +63,78 @@ pipeline {
             }
         }
 
-        // ---------------------------------------------------------------
-        stage('2. Load .env credentials') {
+        stage('2. Build test image') {
             steps {
-                // Copies the .env secret file stored in Jenkins into the workspace.
-                // The file is never printed to the log.
-                withCredentials([file(credentialsId: "${ENV_FILE_CREDS}", variable: 'SECRET_ENV')]) {
-                    bat 'copy /Y "%SECRET_ENV%" ".env"'
-                }
-            }
-        }
-
-        // ---------------------------------------------------------------
-        stage('3. Install Python, Playwright and browsers') {
-            steps {
-                bat '''
-                    if not exist .venv py -%PYTHON_VERSION% -m venv .venv
-                    call .venv\\Scripts\\activate.bat
-                    python -m pip install --upgrade pip
-                    pip install -r requirements.txt
-                    python -m playwright install chromium firefox webkit
+                // Docker caches this image: only the first build (or a change in
+                // requirements.txt) downloads and installs; later builds take seconds.
+                writeFile file: '.ci/Dockerfile', text: '''FROM mcr.microsoft.com/playwright/python:v1.65.0-noble
+ENV PIP_BREAK_SYSTEM_PACKAGES=1
+COPY requirements.txt /tmp/requirements.txt
+RUN python3 -m pip install --no-cache-dir -r /tmp/requirements.txt allure-pytest==2.16.2
+RUN python3 -m playwright install chrome msedge
+'''
+                sh '''
+                    cp requirements.txt .ci/requirements.txt
+                    docker build -t "$TEST_IMAGE" .ci
                 '''
             }
         }
 
-        // ---------------------------------------------------------------
+        stage('3. Load .env credentials') {
+            steps {
+                withCredentials([file(credentialsId: "${ENV_FILE_CREDS}", variable: 'SECRET_ENV')]) {
+                    sh 'cp "$SECRET_ENV" .env && chmod 600 .env'
+                }
+            }
+        }
+
         stage('4. Run tests') {
             steps {
                 script {
-                    // "all" means no marker filter, so no -m argument is added
-                    def markerArg    = (params.MARKER == 'all') ? '' : "-m ${params.MARKER}"
-                    def parallelArg  = (params.PARALLEL == 'auto') ? '-n auto' : ''
+                    def markerArg   = (params.MARKER == 'all') ? '' : "-m ${params.MARKER}"
+                    def parallelArg = (params.PARALLEL == 'auto') ? '-n auto' : ''
 
-                    // Test results go to reports\ (HTML) and reports\junit.xml (for Jenkins trend graphs)
-                    bat """
-                        call .venv\\Scripts\\activate.bat
-                        python -m pytest tests ${markerArg} ${parallelArg} --env=${params.ENVIRONMENT} --browser_name=${params.BROWSER} --junitxml=reports\\junit.xml
+                    sh 'rm -rf reports allure-results && mkdir -p reports allure-results'
+
+                    // Shown in the Environment panel of the Allure report
+                    writeFile file: 'allure-results/environment.properties', text: """Environment=${params.ENVIRONMENT}
+Browser=${params.BROWSER}
+Marker=${params.MARKER}
+Branch=${params.BRANCH}
+Jenkins.Build=${env.BUILD_NUMBER}
+"""
+
+                    sh """
+                        docker run --rm --init --ipc=host \
+                            -u "\$(id -u):\$(id -g)" -e HOME=/tmp \
+                            -v "\$WORKSPACE":/work -w /work \
+                            "\$TEST_IMAGE" \
+                            xvfb-run -a python3 -m pytest tests ${markerArg} ${parallelArg} \
+                                --env=${params.ENVIRONMENT} --browser_name=${params.BROWSER} \
+                                --junitxml=reports/junit.xml --alluredir=allure-results
                     """
                 }
             }
         }
     }
 
-    // ---------- REPORTS AND CLEANUP (always run, even if tests fail) ----------
     post {
         always {
-            // Test results table and pass/fail trend in the Jenkins job page
             junit testResults: 'reports/junit.xml', allowEmptyResults: true
 
-            // Downloadable HTML report (self-contained, opens in any browser)
+            // Allure report: "Allure Report" link and trend graph on the job and build pages
+            allure includeProperties: false, results: [[path: 'allure-results']]
+
+            // pytest-html report as a downloadable file
             archiveArtifacts artifacts: 'reports/**', allowEmptyArchive: true
 
-            // Never leave the secret .env file on the agent
-            bat 'if exist .env del /F /Q .env'
+            sh 'rm -f .env'
         }
         success {
             echo "PASSED - ${params.MARKER} tests on ${params.ENVIRONMENT} / ${params.BROWSER}"
         }
         failure {
-            echo "FAILED - ${params.MARKER} tests on ${params.ENVIRONMENT} / ${params.BROWSER}. Open the HTML report in Build Artifacts."
+            echo "FAILED - ${params.MARKER} tests on ${params.ENVIRONMENT} / ${params.BROWSER}. Open the Allure Report on the build page."
         }
     }
 }

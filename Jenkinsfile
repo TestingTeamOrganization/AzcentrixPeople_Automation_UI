@@ -9,7 +9,8 @@
 
 pipeline {
 
-    agent { label 'windows' }     // label of the Jenkins Windows agent that has Python 3.12 installed
+    //agent { label 'windows' }     // label of the Jenkins Windows agent that has Python 3.12 installed
+    agent any
 
     // ---------- CHOICE PARAMETERS (what DevOps picks at build time) ----------
     parameters {

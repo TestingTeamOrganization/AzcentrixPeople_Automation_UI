@@ -47,6 +47,10 @@ class CompanyProfile:
         # Wait for the first section heading, which proves the form has loaded
         expect(self.page.get_by_role("heading", name="Basic information")).to_be_visible()
 
+    def editButton(self):
+        #edit section
+        self.page.locator("//header[.//h3[normalize-space()='Basic information']]//button[normalize-space()='Edit']").click()
+
     def verify_company_code_disabled(self):
         """Company code is managed by the provider, so its input must be disabled."""
         # The input has an aria-label, so find it through its visible <label> text
@@ -62,6 +66,8 @@ class CompanyProfile:
     def fill_company_profile(self, data):
         self.verify_page_loaded()
         self.verify_company_code_disabled()
+        # The page opens in view mode, so click Edit on Basic information before filling
+        self.editButton()
         """Fill every section from the JSON data, in page order."""
         # Filling the basic information
         self.fill_basic_information(data["basic_information"])
@@ -233,6 +239,7 @@ class CompanyProfile:
         # Reload so the page shows what the server stored, not what is still in the browser
         self.page.reload()
         self.verify_page_loaded()
+        self.editButton()
 
         # Asserting the basic information by comparing with the JSON
         self.verify_basic_information(data["basic_information"], data["localization"]["date_format"])

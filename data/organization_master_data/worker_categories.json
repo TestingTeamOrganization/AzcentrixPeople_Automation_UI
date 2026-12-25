@@ -1,0 +1,13 @@
+{
+    "worker_categories": [
+        {
+            "basic_information": {
+                "worker_category_code": "WC",
+                "worker_category_name": "QA Worker Category",
+                "short_name": "WC"
+            },
+            "description": "Automation test for worker category",
+            "display_order": 1
+        }
+    ]
+}

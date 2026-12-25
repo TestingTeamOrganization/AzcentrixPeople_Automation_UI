@@ -1,0 +1,14 @@
+{
+    "subDepartments": [
+        {
+            "basic_information": {
+                "sub_department_code": "SDEP",
+                "sub_department_name": "Automation Testing",
+                "short_name": "AT"
+            },
+            "department": "DEP-001 - IT Support",
+            "description": "Responsible for automation testing and quality assurance",
+            "display_order": 1
+        }
+    ]
+}

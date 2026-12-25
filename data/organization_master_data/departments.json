@@ -1,0 +1,13 @@
+{
+    "departments": [
+        {
+            "basic_information": {
+                "department_code": "DEP",
+                "department_name": "Software Testing Department",
+                "short_name": "QA"
+            },
+            "description": "Responsible for software testing and quality assurance",
+            "display_order": 1
+        }
+    ]
+}

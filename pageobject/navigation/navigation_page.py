@@ -21,5 +21,60 @@ class NavigationPage:
     def companyprofile(self):
         self.orgainsation()
         self.companysetup()
-        company_profile = self.page.get_by_role("link", name="Company Profile",exact=True)
+        company_profile = self.page.get_by_role("link", name="Company Profile", exact=True)
         company_profile.click()
+
+
+
+    def organizationMaster(self):
+        self.page.get_by_role("link",name="Organization Masters",exact=True).click()
+
+    def business_units(self):
+        self.orgainsation()
+        self.organizationMaster()
+        self.page.get_by_role("link",name="Business Units",exact=True).click()
+
+    def location(self):
+        self.orgainsation()
+        self.organizationMaster()
+        self.page.get_by_role("link",name="Locations",exact=True).click()
+
+    def departments(self):
+        self.orgainsation()
+        self.organizationMaster()
+        self.page.get_by_role("link",name="Departments",exact=True).click()
+
+    def sub_departments(self):
+        self.orgainsation()
+        self.organizationMaster()
+        self.page.get_by_role("link",name="Sub Departments",exact=True).click()
+
+    def designations(self):
+        self.orgainsation()
+        self.organizationMaster()
+        self.page.get_by_role("link",name="Designations",exact=True).click()
+
+    def grades_bands(self):
+        self.orgainsation()
+        self.organizationMaster()
+        self.page.get_by_role("link",name="Grades / Bands",exact=True).click()
+
+    def cost_centers(self):
+        self.orgainsation()
+        self.organizationMaster()
+        self.page.get_by_role("link",name="Cost Centers",exact=True).click()
+
+    def employment_types(self):
+        self.orgainsation()
+        self.organizationMaster()
+        self.page.get_by_role("link",name="Employment Types",exact=True).click()
+
+    def worker_categories(self):
+        self.orgainsation()
+        self.organizationMaster()
+        self.page.get_by_role("link",name="Worker Categories",exact=True).click()
+
+    def work_location_types(self):
+        self.orgainsation()
+        self.organizationMaster()
+        self.page.get_by_role("link",name="Work Location Types",exact=True).click()

@@ -1,0 +1,15 @@
+{
+    "cost_centers": [
+        {
+            "basic_information": {
+                "cost_center_code": "CC",
+                "cost_center_name": "QA Cost Center",
+                "short_name": "CC"
+            },
+            "legal_entity": "L001 - AED",
+            "external_reference": "ERP-QA",
+            "description": "Automation test for cost center",
+            "display_order": 1
+        }
+    ]
+} 

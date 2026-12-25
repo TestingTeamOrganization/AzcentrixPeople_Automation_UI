@@ -1,0 +1,14 @@
+{
+    "grades": [
+        {
+            "basic_information": {
+                "grade_code": "GR",
+                "grade_name": "QA Grade"
+            },
+            "band": "QA",
+            "level": 2,
+            "description": "Automation test for grade",
+            "display_order": 1
+        }
+    ]
+}

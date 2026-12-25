@@ -21,5 +21,5 @@ class NavigationPage:
     def companyprofile(self):
         self.orgainsation()
         self.companysetup()
-        company_profile = self.page.get_by_role("link", name="Company Profile", exact=True)
+        company_profile = self.page.get_by_role("link", name="Company Profile",exact=True)
         company_profile.click()

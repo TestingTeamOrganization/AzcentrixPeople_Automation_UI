@@ -1,0 +1,12 @@
+{
+    "work_location_types": [
+        {
+            "basic_information": {
+                "work_location_type_code": "WL",
+                "work_location_type_name": "QA Work Location Type"
+            },
+            "description": "Automation test for work location type",
+            "display_order": 1
+        }
+    ]
+}

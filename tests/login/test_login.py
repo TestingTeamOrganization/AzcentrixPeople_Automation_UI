@@ -7,7 +7,8 @@ from playwright.sync_api import Page, Playwright
 from pageobject.login import LoginPage
 
 
-
+@pytest.mark.smoke
+@pytest.mark.regression
 @pytest.mark.parallel
 @pytest.mark.xdist_group("login")
 def test_logins(page: Page, browserInstance, admin_one):

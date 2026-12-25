@@ -1,0 +1,14 @@
+{
+    "businessUnits": [
+        {
+            "basic_information": {
+                "business_unit_code": "BU",
+                "business_unit_name": "Software Business Unit",
+                "short_name": "SBU"
+            },
+            "legal_entity": "L001 - AED",
+            "description": "Software development and testing business unit",
+            "display_order": 1
+        }
+    ]
+}

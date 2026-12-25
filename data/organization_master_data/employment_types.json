@@ -1,0 +1,13 @@
+{
+    "employment_types": [
+        {
+            "basic_information": {
+                "employment_type_code": "ET",
+                "employment_type_name": "QA Employment Type",
+                "short_name": "ET"
+            },
+            "description": "Automation test for employment type",
+            "display_order": 1
+        }
+    ]
+}

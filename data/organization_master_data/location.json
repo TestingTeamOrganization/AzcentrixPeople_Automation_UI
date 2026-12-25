@@ -1,0 +1,32 @@
+{
+    "locations": [
+        {
+            "basic_information": {
+                "location_code": "LOC",
+                "location_name": "Erode Head Office",
+                "short_name": "EHO"
+            },
+            "legal_entity": "L001 - AED",
+            "location_type": "Head Office (HEAD_OFFICE)",
+            "country": "India (IN)",
+            "state": "Tamil Nadu",
+            "city": "Erode",
+            "timezone": "Asia/Kolkata",
+            "address": {
+                "address_line1": "12 Industrial Estate",
+                "address_line2": "Perundurai Road",
+                "postal_code": "638011",
+                "district": "Erode",
+                "landmark": "Near Bus Stand"
+            },
+            "geo": {
+                "latitude": "11.3410",
+                "longitude": "77.7172",
+                "geo_fence_radius": "200"
+            },
+            "attendance_allowed": true,
+            "description": "Primary office location in Erode",
+            "display_order": 1
+        }
+    ]
+}

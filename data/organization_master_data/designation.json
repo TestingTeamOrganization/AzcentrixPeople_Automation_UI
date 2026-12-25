@@ -1,0 +1,15 @@
+
+{
+  "designation": [
+    {
+    "basic_information": {
+        "manual_code": true,
+        "designation_code": "DES_",
+        "designation_name": "QA Automation Engineer",
+        "short_name": "QAE"
+    },
+    "description": "Responsible for automation testing and quality assurance.",
+    "display_order": 10
+    }]
+}
+

@@ -93,9 +93,11 @@ def pytest_addoption(parser):
                      help="Login URL override. Default: <ENV>_URL from .env")
 
 
-@pytest.fixture
-def browserInstance(playwright, request):
+def _launch_page(playwright, request):
+    """Open the browser for the selected --browser_name and go to the login URL.
 
+    Returns (browser, context, page). The caller is responsible for closing them.
+    """
     browser_name = request.config.getoption("--browser_name")
     url_name = request.config.getoption("--url_name") or _env_value(_environment(request.config), "URL")
     if not url_name:
@@ -123,6 +125,34 @@ def browserInstance(playwright, request):
     page = context.new_page()
 
     page.goto(url_name)
+    return browser, context, page
+
+
+@pytest.fixture
+def browserInstance(playwright, request):
+    """A fresh browser on the login page for each test (the test logs in itself)."""
+    browser, context, page = _launch_page(playwright, request)
+
+    yield page
+
+    context.close()
+    browser.close()
+
+
+@pytest.fixture(scope="module")
+def shared_browser_instance(playwright, request, admin_one):
+    """One browser for the whole test module, logged in with admin_one ONCE.
+
+    Tests that use this fixture share the signed-in page; they must not log in again.
+    """
+    from pageobject.login import LoginPage
+
+    browser, context, page = _launch_page(playwright, request)
+    LoginPage(page).signIn(
+        admin_one.credentials.company_code,
+        admin_one.credentials.username,
+        admin_one.credentials.password,
+    )
 
     yield page
 

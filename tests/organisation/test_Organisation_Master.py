@@ -2,7 +2,6 @@ import json
 
 import pytest
 
-from pageobject.login import LoginPage
 from pageobject.navigation.navigation_page import NavigationPage
 from pageobject.organization_masters.business_unit_page import BusinessUnits
 from pageobject.organization_masters.cost_centre_page import CostCenters
@@ -27,14 +26,9 @@ def _load_first(data_dir, file_name, list_key):
         return json.load(f)[list_key][0]
 
 
-def _login_and_navigate(browserInstance, admin_one):
-    """Log in with admin_one and return the navigation helper."""
-    LoginPage(browserInstance).signIn(
-        admin_one.credentials.company_code,
-        admin_one.credentials.username,
-        admin_one.credentials.password,
-    )
-    return NavigationPage(browserInstance)
+def _navigate(page):
+    """Return the navigation helper for the already signed-in page (login happens once per module)."""
+    return NavigationPage(page)
 
 
 def _check_saved(entered_code, entered_name, code_prefix, expected_name, label):
@@ -56,13 +50,13 @@ def _check_saved(entered_code, entered_name, code_prefix, expected_name, label):
 
 @pytest.mark.smoke
 @pytest.mark.regression
-def test_create_business_unit(browserInstance, admin_one, data_dir):
+def test_create_business_unit(shared_browser_instance, data_dir):
     data = _load_first(data_dir, "business_units.json", "businessUnits")
-    navi = _login_and_navigate(browserInstance, admin_one)
+    navi = _navigate(shared_browser_instance)
 
     navi.business_units()
     # fill_business_unit() opens the form itself, fills and saves it, then searches the saved record
-    code, name = BusinessUnits(browserInstance).fill_business_unit(data)
+    code, name = BusinessUnits(shared_browser_instance).fill_business_unit(data)
 
     _check_saved(code, name,
                  data["basic_information"]["business_unit_code"],
@@ -71,12 +65,12 @@ def test_create_business_unit(browserInstance, admin_one, data_dir):
 
 
 @pytest.mark.regression
-def test_create_location(browserInstance, admin_one, data_dir):
+def test_create_location(shared_browser_instance, data_dir):
     data = _load_first(data_dir, "location.json", "locations")
-    navi = _login_and_navigate(browserInstance, admin_one)
+    navi = _navigate(shared_browser_instance)
 
     navi.location()
-    code, name = Locations(browserInstance).fill_location(data)
+    code, name = Locations(shared_browser_instance).fill_location(data)
 
     _check_saved(code, name,
                  data["basic_information"]["location_code"],
@@ -85,12 +79,12 @@ def test_create_location(browserInstance, admin_one, data_dir):
 
 
 @pytest.mark.regression
-def test_create_department(browserInstance, admin_one, data_dir):
+def test_create_department(shared_browser_instance, data_dir):
     data = _load_first(data_dir, "departments.json", "departments")
-    navi = _login_and_navigate(browserInstance, admin_one)
+    navi = _navigate(shared_browser_instance)
 
     navi.departments()
-    code, name = Departments(browserInstance).fill_department(data)
+    code, name = Departments(shared_browser_instance).fill_department(data)
 
     _check_saved(code, name,
                  data["basic_information"]["department_code"],
@@ -99,12 +93,12 @@ def test_create_department(browserInstance, admin_one, data_dir):
 
 
 @pytest.mark.regression
-def test_create_sub_department(browserInstance, admin_one, data_dir):
+def test_create_sub_department(shared_browser_instance, data_dir):
     data = _load_first(data_dir, "sub_departments.json", "subDepartments")
-    navi = _login_and_navigate(browserInstance, admin_one)
+    navi = _navigate(shared_browser_instance)
 
     navi.sub_departments()
-    code, name = SubDepartments(browserInstance).fill_sub_department(data)
+    code, name = SubDepartments(shared_browser_instance).fill_sub_department(data)
 
     _check_saved(code, name,
                  data["basic_information"]["sub_department_code"],
@@ -114,12 +108,12 @@ def test_create_sub_department(browserInstance, admin_one, data_dir):
 
 @pytest.mark.smoke
 @pytest.mark.regression
-def test_create_designation(browserInstance, admin_one, data_dir):
+def test_create_designation(shared_browser_instance, data_dir):
     data = _load_first(data_dir, "designation.json", "designation")
-    navi = _login_and_navigate(browserInstance, admin_one)
+    navi = _navigate(shared_browser_instance)
 
     navi.designations()
-    code, name = Designations(browserInstance).fill_designation(data)
+    code, name = Designations(shared_browser_instance).fill_designation(data)
 
     _check_saved(code, name,
                  data["basic_information"]["designation_code"],
@@ -128,12 +122,12 @@ def test_create_designation(browserInstance, admin_one, data_dir):
 
 
 @pytest.mark.regression
-def test_create_grade_band(browserInstance, admin_one, data_dir):
+def test_create_grade_band(shared_browser_instance, data_dir):
     data = _load_first(data_dir, "grades_brands.json", "grades")
-    navi = _login_and_navigate(browserInstance, admin_one)
+    navi = _navigate(shared_browser_instance)
 
     navi.grades_bands()
-    code, name = Grades(browserInstance).fill_grade(data)
+    code, name = Grades(shared_browser_instance).fill_grade(data)
 
     _check_saved(code, name,
                  data["basic_information"]["grade_code"],
@@ -142,12 +136,12 @@ def test_create_grade_band(browserInstance, admin_one, data_dir):
 
 
 @pytest.mark.regression
-def test_create_cost_centre(browserInstance, admin_one, data_dir):
+def test_create_cost_centre(shared_browser_instance, data_dir):
     data = _load_first(data_dir, "costcentre.json", "cost_centers")
-    navi = _login_and_navigate(browserInstance, admin_one)
+    navi = _navigate(shared_browser_instance)
 
     navi.cost_centers()
-    code, name = CostCenters(browserInstance).fill_cost_center(data)
+    code, name = CostCenters(shared_browser_instance).fill_cost_center(data)
 
     _check_saved(code, name,
                  data["basic_information"]["cost_center_code"],
@@ -156,12 +150,12 @@ def test_create_cost_centre(browserInstance, admin_one, data_dir):
 
 
 @pytest.mark.regression
-def test_create_employment_type(browserInstance, admin_one, data_dir):
+def test_create_employment_type(shared_browser_instance, data_dir):
     data = _load_first(data_dir, "employment_types.json", "employment_types")
-    navi = _login_and_navigate(browserInstance, admin_one)
+    navi = _navigate(shared_browser_instance)
 
     navi.employment_types()
-    code, name = EmploymentTypes(browserInstance).fill_employment_type(data)
+    code, name = EmploymentTypes(shared_browser_instance).fill_employment_type(data)
 
     _check_saved(code, name,
                  data["basic_information"]["employment_type_code"],
@@ -170,12 +164,12 @@ def test_create_employment_type(browserInstance, admin_one, data_dir):
 
 
 @pytest.mark.regression
-def test_create_worker_category(browserInstance, admin_one, data_dir):
+def test_create_worker_category(shared_browser_instance, data_dir):
     data = _load_first(data_dir, "worker_categories.json", "worker_categories")
-    navi = _login_and_navigate(browserInstance, admin_one)
+    navi = _navigate(shared_browser_instance)
 
     navi.worker_categories()
-    code, name = WorkerCategories(browserInstance).fill_worker_category(data)
+    code, name = WorkerCategories(shared_browser_instance).fill_worker_category(data)
 
     _check_saved(code, name,
                  data["basic_information"]["worker_category_code"],
@@ -184,12 +178,12 @@ def test_create_worker_category(browserInstance, admin_one, data_dir):
 
 
 @pytest.mark.regression
-def test_create_work_location_type(browserInstance, admin_one, data_dir):
+def test_create_work_location_type(shared_browser_instance, data_dir):
     data = _load_first(data_dir, "work_location_type.json", "work_location_types")
-    navi = _login_and_navigate(browserInstance, admin_one)
+    navi = _navigate(shared_browser_instance)
 
     navi.work_location_types()
-    code, name = WorkLocationTypes(browserInstance).fill_work_location_type(data)
+    code, name = WorkLocationTypes(shared_browser_instance).fill_work_location_type(data)
 
     _check_saved(code, name,
                  data["basic_information"]["work_location_type_code"],

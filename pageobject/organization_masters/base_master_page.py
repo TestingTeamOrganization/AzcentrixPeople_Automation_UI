@@ -17,6 +17,7 @@ class BaseMasterPage:
     LABEL = ""                   # e.g. "employment type" -> "Add employment type" button and dialog heading
     HAS_EFFECTIVE_TO = False     # True when the form also has an "Effective to" date
     SHORT_NAME_COLUMN = False    # True when the list shows a "Short name" column to verify
+    REQUIRED_FIELDS = (("textbox", "Name"),)
 
     def __init__(self, page: Page):
         self.page = page
@@ -52,6 +53,20 @@ class BaseMasterPage:
         self.verify_created(code, name, data)
         # verify_created() knows the real code even when the application generated it
         return self.created_code, name
+
+    def verify_empty_form_validation(self):
+        """Submit a blank form and verify the shared message and configured required fields."""
+        self.page.get_by_role("button", name=f"Add {self.LABEL}", exact=True).click()
+        expect(self.dialog).to_be_visible()
+        self.submit()
+
+        expect(self.page.get_by_text("Please correct the highlighted fields.", exact=True)).to_be_visible()
+        for role, label in self.REQUIRED_FIELDS:
+            field = self.dialog.get_by_role(role, name=label).first
+            expect(field).to_have_attribute("aria-invalid", "true")
+
+        self.dialog.get_by_role("button", name="Cancel", exact=True).first.click()
+        expect(self.dialog).not_to_be_visible()
 
     # ------------------------------------------------------------------
     # Hooks for masters with extra fields
@@ -148,9 +163,12 @@ class BaseMasterPage:
             saved = self.toast.filter(has_text=re.compile(r"^\S+ saved\.$")).first
             expect(saved).to_be_visible()
             code = saved.inner_text().split(" saved.")[0]
+            saved.locator("xpath=..").get_by_role("button", name="Dismiss").click()
         else:
             # Several toasts can be on screen, so pick the one for this record
-            expect(self.toast.filter(has_text=f"{code} saved.")).to_be_visible()
+            saved = self.toast.filter(has_text=f"{code} saved.")
+            expect(saved).to_be_visible()
+            saved.locator("xpath=..").get_by_role("button", name="Dismiss").click()
         expect(self.dialog).not_to_be_visible()
 
         # Search by name, then find this run's row by its unique code (older runs share the name)

@@ -7,6 +7,7 @@ class SubDepartments(BaseMasterPage):
     """Sub Departments screen: common fields + the parent department."""
 
     LABEL = "sub department"
+    REQUIRED_FIELDS = (("textbox", "Name"), ("combobox", "Department"))
 
     def fill_sub_department(self, data):
         """Same method name the tests already call. Returns (code, name)."""

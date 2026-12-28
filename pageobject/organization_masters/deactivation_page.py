@@ -70,5 +70,7 @@ class MasterDeactivation:
     def deactivate(self, reason):
         """Give the reason, deactivate, and assert the "<code> deactivated." toast and the closed dialog."""
         self._enter_reason_and_confirm(reason)
-        expect(self.toast.filter(has_text=f"{self.code} deactivated.")).to_be_visible()
+        saved = self.toast.filter(has_text=f"{self.code} deactivated.")
+        expect(saved).to_be_visible()
+        saved.locator("xpath=..").get_by_role("button", name="Dismiss").click()
         expect(self.dialog).not_to_be_visible()

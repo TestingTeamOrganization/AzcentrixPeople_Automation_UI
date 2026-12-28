@@ -1,4 +1,5 @@
 import re
+from datetime import datetime, timedelta
 
 from playwright.sync_api import Page, expect
 
@@ -64,6 +65,30 @@ class OrganizationMasterMappings:
         """Untick the record in the section, save, and assert the toast and the selected count."""
         self._set_mapping(title, record_code, toast_text, mapped=False)
 
+    def assert_no_match_for_past_effective_from(self, title, record_code):
+        """A past effective-from date must exclude the business unit from mapping search results."""
+        section = self.section(title)
+        date_trigger = section.locator("button.date-field__trigger")
+        date_trigger.click(force=True)
+        calendar_box = self.page.get_by_role("dialog", name=re.compile("calendar", re.IGNORECASE)).last
+        expect(calendar_box).to_be_visible()
+
+        today = datetime.now().date()
+        past_date = today - timedelta(days=1)
+        if past_date.month != today.month:
+            calendar_box.get_by_role("button", name="Previous month", exact=True).click()
+        calendar_box.get_by_role(
+            "button", name=f"{past_date.day} {past_date:%B %Y}", exact=True
+        ).click()
+
+        search = section.get_by_role("searchbox", name=f"Search {title.lower()}")
+        search.fill(record_code)
+        expect(section.get_by_text("No matches.", exact=True)).to_be_visible()
+
+        search.fill("")
+        date_trigger.click()
+        calendar_box.get_by_role("button", name="Today", exact=True).click()
+
     def _set_mapping(self, title, record_code, toast_text, mapped):
         """Shared by map_record / unmap_record: only the wanted checkbox state and the count change differ."""
         section = self.section(title)
@@ -89,7 +114,9 @@ class OrganizationMasterMappings:
         expect(self.toast.filter(has_text=toast_text)).to_have_count(0, timeout=10_000)
 
         section.get_by_role("button", name=f"Save {title.lower()}", exact=True).click()
-        expect(self.toast.filter(has_text=toast_text)).to_be_visible()
+        saved = self.toast.filter(has_text=toast_text)
+        expect(saved).to_be_visible()
+        saved.locator("xpath=..").get_by_role("button", name="Dismiss").click()
 
         # Saved: the section has one more (map) or one less (unmap) selected record
         selected_after = selected_before + 1 if mapped else selected_before - 1

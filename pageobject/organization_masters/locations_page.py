@@ -9,6 +9,15 @@ class Locations(BaseMasterPage):
     """Locations screen: the long form. Common steps come from BaseMasterPage."""
 
     LABEL = "location"
+    REQUIRED_FIELDS = (
+        ("textbox", "Name"),
+        ("combobox", "Legal entity"),
+        ("combobox", "Location type"),
+        ("combobox", "Country"),
+        ("textbox", "State / Province"),
+        ("textbox", "City"),
+        ("combobox", "Timezone"),
+    )
 
     def fill_location(self, data):
         """Same method name the tests already call. Returns (code, name)."""

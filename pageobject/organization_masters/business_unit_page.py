@@ -11,6 +11,7 @@ class BusinessUnits(BaseMasterPage):
 
     LABEL = "business unit"
     SHORT_NAME_COLUMN = False     # short name is shown with the name/code in the Business unit cell
+    REQUIRED_FIELDS = (("textbox", "Name"), ("combobox", "Legal entity"))
 
     def fill_business_unit(self, data):
         """Same method name the tests already call. Returns (code, name)."""

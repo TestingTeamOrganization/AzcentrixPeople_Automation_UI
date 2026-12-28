@@ -10,6 +10,7 @@ class CostCenters(BaseMasterPage):
 
     LABEL = "cost center"
     HAS_EFFECTIVE_TO = True
+    REQUIRED_FIELDS = (("textbox", "Name"), ("combobox", "Legal entity"))
 
     def fill_cost_center(self, data):
         """Same method name the tests already call. Returns (code, name)."""

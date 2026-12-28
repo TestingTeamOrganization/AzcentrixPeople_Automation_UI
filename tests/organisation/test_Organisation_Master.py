@@ -68,7 +68,9 @@ def _create_master(page, data_dir, created_records, key, label, json_file, list_
     data = _load_first(data_dir, json_file, list_key)
 
     open_screen(NavigationPage(page))
-    code, name = getattr(page_object(page), fill)(data)
+    master = page_object(page)
+    master.verify_empty_form_validation()
+    code, name = getattr(master, fill)(data)
 
     _check_saved(created_records, key, code, name, data["basic_information"], label)
 
@@ -89,6 +91,9 @@ def _map_master(page, data_dir, created_records, key, open_screen):
 
     # Editable sections: tick, save, assert the toast
     for step in plan["map"]:
+        if key == "department" and step["section"] == "Business units":
+            mappings.assert_no_match_for_past_effective_from(
+                step["section"], created_records[step["record"]][0])
         mappings.map_record(step["section"], created_records[step["record"]][0], step["toast"])
 
     # Read-only sections: the mapped record must be listed

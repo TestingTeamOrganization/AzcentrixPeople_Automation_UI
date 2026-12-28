@@ -59,6 +59,7 @@ class CompanyProfile:
         # Assert the field cannot be edited
         expect(code_input).to_be_disabled()
 
+
     # ----------------------------------------
     # Fill the whole profile
     # ----------------------------------------

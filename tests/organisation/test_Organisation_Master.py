@@ -10,9 +10,14 @@ from pageobject.organization_masters.designation_page import Designations
 from pageobject.organization_masters.employment_type import EmploymentTypes
 from pageobject.organization_masters.grades_bands_page import Grades
 from pageobject.organization_masters.locations_page import Locations
+from pageobject.organization_masters.mappings_page import OrganizationMasterMappings
 from pageobject.organization_masters.sub_departments_page import SubDepartments
 from pageobject.organization_masters.work_categories_page import WorkerCategories
 from pageobject.organization_masters.work_location_type_page import WorkLocationTypes
+from pageobject.organization_masters.deactivation_page import MasterDeactivation
+
+# Run order matters: the creation tests come first and the mapping tests use the records they created.
+# Run the whole file in one go (do not split it across xdist workers).
 
 
 # ----------------------------------------------------------------------
@@ -26,166 +31,307 @@ def _load_first(data_dir, file_name, list_key):
         return json.load(f)[list_key][0]
 
 
-def _navigate(page):
-    """Return the navigation helper for the already signed-in page (login happens once per module)."""
-    return NavigationPage(page)
+def _load_mappings(data_dir):
+    """Read data/organization_master_data/mappings.json (which sections to map / check for each master)."""
+    path = data_dir / "organization_master_data" / "mappings.json"
+    with open(path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+def _load_deactivation(data_dir):
+    """Read data/organization_master_data/deactivation.json (reason + what the dialog must show per master)."""
+    path = data_dir / "organization_master_data" / "deactivation.json"
+    with open(path, "r", encoding="utf-8") as f:
+        return json.load(f)
 
 
-def _check_saved(entered_code, entered_name, code_prefix, expected_name, label):
-    """Check the code returned by the page starts with the JSON prefix and the name matches the JSON."""
-    assert entered_code, f"{label} code was not returned"
+def _check_saved(created_records, key, code, name, basic_information, label):
+    """Sanity-check what the page object returned, then remember the record for the mapping tests.
 
-    assert entered_code.startswith(code_prefix), \
-        f"Generated {label} code does not match expected prefix"
+    The real assertions (toast, closed form, row in the list, extra columns) are in the page object.
+    """
+    assert code, f"{label} code was not returned"
 
-    assert entered_name == expected_name, \
+    # An auto-generated code (manual_code: false) has no prefix to compare
+    if basic_information.get("manual_code", True):
+        assert code.startswith(basic_information[f"{key}_code"]), \
+            f"Generated {label} code does not match the JSON prefix"
+
+    assert name == basic_information[f"{key}_name"], \
         f"Returned {label} name does not match the JSON"
 
-    print(f"{label} created and verified successfully: {entered_code} / {entered_name}")
+    created_records[key] = (code, name)
+    print(f"{label} created and verified successfully: {code} / {name}")
+
+
+def _create_master(page, data_dir, created_records, key, label, json_file, list_key, open_screen, page_object, fill):
+    """The same steps for every master: load JSON, open the screen, create, verify, remember."""
+    data = _load_first(data_dir, json_file, list_key)
+
+    open_screen(NavigationPage(page))
+    code, name = getattr(page_object(page), fill)(data)
+
+    _check_saved(created_records, key, code, name, data["basic_information"], label)
+
+
+def _map_master(page, data_dir, created_records, key, open_screen):
+    """Open <key>'s Mappings panel; map the sections listed in mappings.json, then check the read-only ones."""
+    plan = _load_mappings(data_dir)[key]
+
+    # Every record named in the plan, and the record being opened, must have been created earlier in this run
+    needed = [key] + [step["record"] for step in plan["map"] + plan["show"]]
+    missing = [name for name in needed if name not in created_records]
+    if missing:
+        pytest.skip(f"Not created in this run, so nothing to map: {', '.join(missing)}")
+
+    open_screen(NavigationPage(page))
+    mappings = OrganizationMasterMappings(page)
+    mappings.open_for(created_records[key][0])
+
+    # Editable sections: tick, save, assert the toast
+    for step in plan["map"]:
+        mappings.map_record(step["section"], created_records[step["record"]][0], step["toast"])
+
+    # Read-only sections: the mapped record must be listed
+    for step in plan["show"]:
+        mappings.assert_mapped(step["section"], created_records[step["record"]][0])
+
+    mappings.close()
+
+
+def _deactivate_master(page, data_dir, created_records, key, open_screen):
+    """Deactivate the record created earlier in this run; masters with mappings are unmapped first.
+
+    Every master:  status Active -> open dialog (record id shown) -> deactivate -> toast -> status Inactive.
+    With mappings: the dialog first refuses and shows the mapping count -> Cancel -> unmap each section
+                   (the same sections mappings.json mapped) -> then deactivate.
+    """
+    rules = _load_deactivation(data_dir)
+    master_rules = rules.get(key, {})                          # masters without mappings have no entry
+    unmap_steps = _load_mappings(data_dir).get(key, {}).get("map", [])
+    mapped_count = master_rules.get("mapped_count", 0)
+
+    needed = [key] + [step["record"] for step in unmap_steps]
+    missing = [name for name in needed if name not in created_records]
+    if missing:
+        pytest.skip(f"Not created in this run, so nothing to deactivate: {', '.join(missing)}")
+
+    code = created_records[key][0]
+    open_screen(NavigationPage(page))
+    deactivation = MasterDeactivation(page)
+
+    # Before: the record is Active
+    deactivation.assert_status(code, "Active")
+    deactivation.open_dialog(code)
+
+    if mapped_count:
+        # Mappings exist: deactivate is refused and the dialog shows how many
+        deactivation.assert_blocked_by_mappings(rules["reason"], mapped_count)
+
+        # Unmap every section, then the read-only sections that must now be empty
+        mappings = OrganizationMasterMappings(page)
+        mappings.open_for(code)
+        for step in unmap_steps:
+            mappings.unmap_record(step["section"], created_records[step["record"]][0], step["toast"])
+        for title in master_rules["expect_empty"]:
+            mappings.assert_nothing_mapped(title)
+        mappings.close()
+
+        deactivation.open_dialog(code)
+
+    # No mappings left (or never had any): deactivation goes through
+    deactivation.deactivate(rules["reason"])
+
+    # After: the record is Inactive
+    deactivation.assert_status(code, "Inactive")
 
 
 # ----------------------------------------------------------------------
-# One test per organization master screen
+# Fixtures
+# ----------------------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def created_records():
+    """key -> (code, name) of every record created in this module; filled by the creation tests."""
+    return {}
+
+
+@pytest.fixture(autouse=True)
+def _close_open_panel(shared_browser_instance):
+    """The browser is shared, so a panel left open by a failed test must not block the next one."""
+    yield
+    close = shared_browser_instance.get_by_role("dialog").get_by_role("button", name="Close")
+    try:
+        if close.count():
+            close.first.click()
+    except Exception:  # noqa: BLE001 - cleanup only, never hide the real failure
+        pass
+
+
+# ----------------------------------------------------------------------
+# One test per organization master screen: create it and verify it
 # ----------------------------------------------------------------------
 
 @pytest.mark.smoke
 @pytest.mark.regression
-def test_create_business_unit(shared_browser_instance, data_dir):
-    data = _load_first(data_dir, "business_units.json", "businessUnits")
-    navi = _navigate(shared_browser_instance)
-
-    navi.business_units()
-    # fill_business_unit() opens the form itself, fills and saves it, then searches the saved record
-    code, name = BusinessUnits(shared_browser_instance).fill_business_unit(data)
-
-    _check_saved(code, name,
-                 data["basic_information"]["business_unit_code"],
-                 data["basic_information"]["business_unit_name"],
-                 "Business unit")
+def test_create_business_unit(shared_browser_instance, data_dir, created_records):
+    _create_master(shared_browser_instance, data_dir, created_records,
+                   "business_unit", "Business unit", "business_units.json", "businessUnits",
+                   NavigationPage.business_units, BusinessUnits, "fill_business_unit")
 
 
 @pytest.mark.regression
-def test_create_location(shared_browser_instance, data_dir):
-    data = _load_first(data_dir, "location.json", "locations")
-    navi = _navigate(shared_browser_instance)
-
-    navi.location()
-    code, name = Locations(shared_browser_instance).fill_location(data)
-
-    _check_saved(code, name,
-                 data["basic_information"]["location_code"],
-                 data["basic_information"]["location_name"],
-                 "Location")
+def test_create_location(shared_browser_instance, data_dir, created_records):
+    _create_master(shared_browser_instance, data_dir, created_records,
+                   "location", "Location", "location.json", "locations",
+                   NavigationPage.location, Locations, "fill_location")
 
 
 @pytest.mark.regression
-def test_create_department(shared_browser_instance, data_dir):
-    data = _load_first(data_dir, "departments.json", "departments")
-    navi = _navigate(shared_browser_instance)
-
-    navi.departments()
-    code, name = Departments(shared_browser_instance).fill_department(data)
-
-    _check_saved(code, name,
-                 data["basic_information"]["department_code"],
-                 data["basic_information"]["department_name"],
-                 "Department")
+def test_create_department(shared_browser_instance, data_dir, created_records):
+    _create_master(shared_browser_instance, data_dir, created_records,
+                   "department", "Department", "departments.json", "departments",
+                   NavigationPage.departments, Departments, "fill_department")
 
 
 @pytest.mark.regression
-def test_create_sub_department(shared_browser_instance, data_dir):
-    data = _load_first(data_dir, "sub_departments.json", "subDepartments")
-    navi = _navigate(shared_browser_instance)
-
-    navi.sub_departments()
-    code, name = SubDepartments(shared_browser_instance).fill_sub_department(data)
-
-    _check_saved(code, name,
-                 data["basic_information"]["sub_department_code"],
-                 data["basic_information"]["sub_department_name"],
-                 "Sub department")
+def test_create_sub_department(shared_browser_instance, data_dir, created_records):
+    _create_master(shared_browser_instance, data_dir, created_records,
+                   "sub_department", "Sub department", "sub_departments.json", "subDepartments",
+                   NavigationPage.sub_departments, SubDepartments, "fill_sub_department")
 
 
 @pytest.mark.smoke
 @pytest.mark.regression
-def test_create_designation(shared_browser_instance, data_dir):
-    data = _load_first(data_dir, "designation.json", "designation")
-    navi = _navigate(shared_browser_instance)
-
-    navi.designations()
-    code, name = Designations(shared_browser_instance).fill_designation(data)
-
-    _check_saved(code, name,
-                 data["basic_information"]["designation_code"],
-                 data["basic_information"]["designation_name"],
-                 "Designation")
+def test_create_designation(shared_browser_instance, data_dir, created_records):
+    _create_master(shared_browser_instance, data_dir, created_records,
+                   "designation", "Designation", "designation.json", "designation",
+                   NavigationPage.designations, Designations, "fill_designation")
 
 
 @pytest.mark.regression
-def test_create_grade_band(shared_browser_instance, data_dir):
-    data = _load_first(data_dir, "grades_brands.json", "grades")
-    navi = _navigate(shared_browser_instance)
-
-    navi.grades_bands()
-    code, name = Grades(shared_browser_instance).fill_grade(data)
-
-    _check_saved(code, name,
-                 data["basic_information"]["grade_code"],
-                 data["basic_information"]["grade_name"],
-                 "Grade")
+def test_create_grade_band(shared_browser_instance, data_dir, created_records):
+    _create_master(shared_browser_instance, data_dir, created_records,
+                   "grade", "Grade", "grades_brands.json", "grades",
+                   NavigationPage.grades_bands, Grades, "fill_grade")
 
 
 @pytest.mark.regression
-def test_create_cost_centre(shared_browser_instance, data_dir):
-    data = _load_first(data_dir, "costcentre.json", "cost_centers")
-    navi = _navigate(shared_browser_instance)
-
-    navi.cost_centers()
-    code, name = CostCenters(shared_browser_instance).fill_cost_center(data)
-
-    _check_saved(code, name,
-                 data["basic_information"]["cost_center_code"],
-                 data["basic_information"]["cost_center_name"],
-                 "Cost centre")
+def test_create_cost_centre(shared_browser_instance, data_dir, created_records):
+    _create_master(shared_browser_instance, data_dir, created_records,
+                   "cost_center", "Cost centre", "costcentre.json", "cost_centers",
+                   NavigationPage.cost_centers, CostCenters, "fill_cost_center")
 
 
 @pytest.mark.regression
-def test_create_employment_type(shared_browser_instance, data_dir):
-    data = _load_first(data_dir, "employment_types.json", "employment_types")
-    navi = _navigate(shared_browser_instance)
-
-    navi.employment_types()
-    code, name = EmploymentTypes(shared_browser_instance).fill_employment_type(data)
-
-    _check_saved(code, name,
-                 data["basic_information"]["employment_type_code"],
-                 data["basic_information"]["employment_type_name"],
-                 "Employment type")
+def test_create_employment_type(shared_browser_instance, data_dir, created_records):
+    _create_master(shared_browser_instance, data_dir, created_records,
+                   "employment_type", "Employment type", "employment_types.json", "employment_types",
+                   NavigationPage.employment_types, EmploymentTypes, "fill_employment_type")
 
 
 @pytest.mark.regression
-def test_create_worker_category(shared_browser_instance, data_dir):
-    data = _load_first(data_dir, "worker_categories.json", "worker_categories")
-    navi = _navigate(shared_browser_instance)
-
-    navi.worker_categories()
-    code, name = WorkerCategories(shared_browser_instance).fill_worker_category(data)
-
-    _check_saved(code, name,
-                 data["basic_information"]["worker_category_code"],
-                 data["basic_information"]["worker_category_name"],
-                 "Worker category")
+def test_create_worker_category(shared_browser_instance, data_dir, created_records):
+    _create_master(shared_browser_instance, data_dir, created_records,
+                   "worker_category", "Worker category", "worker_categories.json", "worker_categories",
+                   NavigationPage.worker_categories, WorkerCategories, "fill_worker_category")
 
 
 @pytest.mark.regression
-def test_create_work_location_type(shared_browser_instance, data_dir):
-    data = _load_first(data_dir, "work_location_type.json", "work_location_types")
-    navi = _navigate(shared_browser_instance)
+def test_create_work_location_type(shared_browser_instance, data_dir, created_records):
+    _create_master(shared_browser_instance, data_dir, created_records,
+                   "work_location_type", "Work location type", "work_location_type.json", "work_location_types",
+                   NavigationPage.work_location_types, WorkLocationTypes, "fill_work_location_type")
 
-    navi.work_location_types()
-    code, name = WorkLocationTypes(shared_browser_instance).fill_work_location_type(data)
 
-    _check_saved(code, name,
-                 data["basic_information"]["work_location_type_code"],
-                 data["basic_information"]["work_location_type_name"],
-                 "Work location type")
+# ----------------------------------------------------------------------
+# Mapping tests: use the records created above (what to map is in mappings.json)
+# ----------------------------------------------------------------------
+
+@pytest.mark.regression
+def test_map_from_department(shared_browser_instance, data_dir, created_records):
+    # Department -> map the business unit, location and designation; assert each save toast
+    _map_master(shared_browser_instance, data_dir, created_records, "department", NavigationPage.departments)
+
+
+@pytest.mark.regression
+def test_map_from_business_unit(shared_browser_instance, data_dir, created_records):
+    # Business unit -> map the location; the department mapped above must be listed
+    _map_master(shared_browser_instance, data_dir, created_records, "business_unit", NavigationPage.business_units)
+
+
+@pytest.mark.regression
+def test_check_mappings_in_location(shared_browser_instance, data_dir, created_records):
+    # Location -> the mapped business unit and department must be listed
+    _map_master(shared_browser_instance, data_dir, created_records, "location", NavigationPage.location)
+
+
+@pytest.mark.regression
+def test_map_from_designation(shared_browser_instance, data_dir, created_records):
+    # Designation -> the mapped department must be listed; map the grade and assert the toast
+    _map_master(shared_browser_instance, data_dir, created_records, "designation", NavigationPage.designations)
+
+
+@pytest.mark.regression
+def test_check_mappings_in_grade(shared_browser_instance, data_dir, created_records):
+    # Grade -> the mapped designation must be listed
+    _map_master(shared_browser_instance, data_dir, created_records, "grade", NavigationPage.grades_bands)
+
+
+# ----------------------------------------------------------------------
+# Deactivation tests: run after the mapping tests, in this order
+# (department first: business unit, location and designation are still mapped to it)
+# ----------------------------------------------------------------------
+
+@pytest.mark.regression
+def test_deactivate_department(shared_browser_instance, data_dir, created_records):
+    # Dialog refuses (3 mappings) -> unmap business unit, location, designation -> deactivate
+    _deactivate_master(shared_browser_instance, data_dir, created_records, "department", NavigationPage.departments)
+
+
+@pytest.mark.regression
+def test_deactivate_business_unit(shared_browser_instance, data_dir, created_records):
+    # Dialog refuses (1 mapping: the location) -> unmap it, no department mapped -> deactivate
+    _deactivate_master(shared_browser_instance, data_dir, created_records, "business_unit", NavigationPage.business_units)
+
+
+@pytest.mark.regression
+def test_deactivate_location(shared_browser_instance, data_dir, created_records):
+    # Already unmapped from business unit and department: no validation, deactivates straight away
+    _deactivate_master(shared_browser_instance, data_dir, created_records, "location", NavigationPage.location)
+
+
+@pytest.mark.regression
+def test_deactivate_designation(shared_browser_instance, data_dir, created_records):
+    # Dialog refuses (1 mapping: the grade) -> unmap it, no department mapped -> deactivate
+    _deactivate_master(shared_browser_instance, data_dir, created_records, "designation", NavigationPage.designations)
+
+
+@pytest.mark.regression
+def test_deactivate_grade(shared_browser_instance, data_dir, created_records):
+    # Designation is already unmapped: no validation, deactivates straight away
+    _deactivate_master(shared_browser_instance, data_dir, created_records, "grade", NavigationPage.grades_bands)
+
+
+@pytest.mark.regression
+def test_deactivate_sub_department(shared_browser_instance, data_dir, created_records):
+    _deactivate_master(shared_browser_instance, data_dir, created_records, "sub_department", NavigationPage.sub_departments)
+
+
+@pytest.mark.regression
+def test_deactivate_cost_centre(shared_browser_instance, data_dir, created_records):
+    _deactivate_master(shared_browser_instance, data_dir, created_records, "cost_center", NavigationPage.cost_centers)
+
+
+@pytest.mark.regression
+def test_deactivate_employment_type(shared_browser_instance, data_dir, created_records):
+    _deactivate_master(shared_browser_instance, data_dir, created_records, "employment_type", NavigationPage.employment_types)
+
+
+@pytest.mark.regression
+def test_deactivate_worker_category(shared_browser_instance, data_dir, created_records):
+    _deactivate_master(shared_browser_instance, data_dir, created_records, "worker_category", NavigationPage.worker_categories)
+
+
+@pytest.mark.regression
+def test_deactivate_work_location_type(shared_browser_instance, data_dir, created_records):
+    _deactivate_master(shared_browser_instance, data_dir, created_records, "work_location_type", NavigationPage.work_location_types)

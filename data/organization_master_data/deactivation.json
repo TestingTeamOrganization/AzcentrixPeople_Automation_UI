@@ -1,0 +1,23 @@
+{
+    "reason": "Automation test deactivation",
+    "department": {
+        "mapped_count": 3,
+        "expect_empty": []
+    },
+    "business_unit": {
+        "mapped_count": 1,
+        "expect_empty": ["Departments"]
+    },
+    "location": {
+        "mapped_count": 0,
+        "expect_empty": []
+    },
+    "designation": {
+        "mapped_count": 1,
+        "expect_empty": ["Departments"]
+    },
+    "grade": {
+        "mapped_count": 0,
+        "expect_empty": []
+    }
+}

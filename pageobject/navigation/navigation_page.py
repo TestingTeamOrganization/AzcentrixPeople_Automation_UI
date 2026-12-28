@@ -78,3 +78,11 @@ class NavigationPage:
         self.orgainsation()
         self.organizationMaster()
         self.page.get_by_role("link",name="Work Location Types",exact=True).click()
+
+    def organizationStructure(self):
+        self.page.get_by_role("link", name="Organization Structure", exact=True).click()
+
+    def positions(self):
+        self.orgainsation()
+        self.organizationStructure()
+        self.page.get_by_role("link", name="Positions", exact=True).click()

@@ -1,0 +1,56 @@
+{
+  "positions": [
+    {
+      "id": "both_required",
+      "position_code": {
+        "check_alert": true,
+        "value": "POS-QA-01",
+        "message": "Position code is required."
+      },
+      "position_name": {
+        "check_alert": true,
+        "value": "QA Engineer 1",
+        "message": "Position name is required."
+      }
+    },
+    {
+      "id": "code_required",
+      "position_code": {
+        "check_alert": true,
+        "value": "POS-QA-02",
+        "message": "Position code is required."
+      },
+      "position_name": {
+        "check_alert": false,
+        "value": "QA Engineer 2",
+        "message": "Position name is required."
+      }
+    },
+    {
+      "id": "name_required",
+      "position_code": {
+        "check_alert": false,
+        "value": "POS-QA-03",
+        "message": "Position code is required."
+      },
+      "position_name": {
+        "check_alert": true,
+        "value": "QA Engineer 3",
+        "message": "Position name is required."
+      }
+    },
+    {
+      "id": "both_filled",
+      "position_code": {
+        "check_alert": false,
+        "value": "POS-QA-04",
+        "message": "Position code is required."
+      },
+      "position_name": {
+        "check_alert": false,
+        "value": "QA Engineer 4",
+        "message": "Position name is required."
+      }
+    }
+  ]
+}

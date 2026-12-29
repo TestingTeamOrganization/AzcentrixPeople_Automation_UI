@@ -13,7 +13,6 @@ class Positions:
 
     def fill_position(self, data):
         """Run validation. Only an explicit create=true enables the final save."""
-        self.page.pause()
         basic = data.get("basic_information", data)
         create = data.get("create", False)
         if type(create) is not bool:

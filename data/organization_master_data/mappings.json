@@ -1,0 +1,39 @@
+{
+    "department": {
+        "map": [
+            {"section": "Business units", "record": "business_unit", "toast": "Business units saved."},
+            {"section": "Locations", "record": "location", "toast": "Locations saved."},
+            {"section": "Designations", "record": "designation", "toast": "Designations saved."}
+        ],
+        "show": []
+    },
+    "business_unit": {
+        "map": [
+            {"section": "Locations", "record": "location", "toast": "Locations saved."}
+        ],
+        "show": [
+            {"section": "Departments", "record": "department"}
+        ]
+    },
+    "location": {
+        "map": [],
+        "show": [
+            {"section": "Business units", "record": "business_unit"},
+            {"section": "Departments", "record": "department"}
+        ]
+    },
+    "designation": {
+        "map": [
+            {"section": "Allowed grades", "record": "grade", "toast": "Allowed grades saved."}
+        ],
+        "show": [
+            {"section": "Departments", "record": "department"}
+        ]
+    },
+    "grade": {
+        "map": [],
+        "show": [
+            {"section": "Designations", "record": "designation"}
+        ]
+    }
+}

@@ -66,7 +66,6 @@ class Positions:
         """Validate an empty Add form, check assignment errors, create, then Edit optional fields."""
         validation = data["validation"]
         mandatory = data["mandatory_fields"]
-        self.page.pause()
         optional = data.get("optional_fields", {})
 
         expect(self.page.get_by_role("row").nth(1)).to_be_visible()

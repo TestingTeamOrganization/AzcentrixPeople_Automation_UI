@@ -171,7 +171,7 @@ class Positions:
         expect(trigger).to_contain_text(target.strftime("%d-%m-%Y"))
     def edit_optional_fields(self, data, assignment):
         """Open Edit, fill the optional fields in dependency order, and save."""
-        self.page.get_by_role("button", name="Edit", exact=True).click()
+        self.click_edit_button()
         expect(self.page.get_by_role("button", name="Save changes")).to_be_visible()
 
         if data.get("position_type"):
@@ -319,73 +319,21 @@ class Positions:
         ).click()
         expect(self.dialog).not_to_be_visible()
 
-    def update_position(self, data):
-        basic_information = data["basic_information"]
-
-        self.page.get_by_label(
-            "Position name", exact=False
-        ).fill(basic_information["position_name"])
-
-        if basic_information.get("position_type"):
-            self.page.get_by_label(
-                "Position type", exact=False
-            ).select_option(label=basic_information["position_type"])
-
-        if basic_information.get("description"):
-            self.page.get_by_label(
-                "Description", exact=False
-            ).fill(basic_information["description"])
-
-        if basic_information.get("approved_headcount"):
-            self.page.get_by_label(
-                "Approved headcount", exact=False
-            ).fill(str(basic_information["approved_headcount"]))
-
-        if basic_information.get("responsibilities"):
-            self.page.get_by_label(
-                "Responsibilities", exact=False
-            ).fill(basic_information["responsibilities"])
-
-        if data.get("organization_assignment"):
-            for field_name, key in (
-                ("Legal entity", "legal_entity"),
-                ("Business unit", "business_unit"),
-                ("Location", "location"),
-                ("Sub department", "sub_department"),
-                ("Grade / band", "grade"),
-                ("Cost center", "cost_center"),
-                ("Employment type", "employment_type"),
-            ):
-                value = data["organization_assignment"].get(key)
-                if value:
-                    self.page.get_by_label(
-                        field_name, exact=False
-                    ).select_option(label=value)
-
-            if data["organization_assignment"].get("department"):
-                department = self.page.locator("label").filter(
-                    has_text="Department"
-                ).locator("select").first
-                department.select_option(
-                    label=data["organization_assignment"]["department"]
-                )
-
-            if data["organization_assignment"].get("designation"):
-                designation = self.page.locator("label").filter(
-                    has_text="Designation"
-                ).locator("select").first
-                designation.select_option(
-                    label=data["organization_assignment"]["designation"]
-                )
-
-        self.page.get_by_role(
-            "button", name="Save changes", exact=True
-        ).click()
-
     def submit_position(self):
         self.dialog.get_by_role(
             "button", name="Create position", exact=True
         ).click()
+
+    def click_edit_button(self):
+        """Click the Edit button on the Position details page."""
+        edit_button = self.page.get_by_role(
+            "button",
+            name="Edit",
+            exact=True
+        )
+        expect(edit_button).to_be_visible()
+        expect(edit_button).to_be_enabled()
+        edit_button.click()
 
     def search_position(self, text):
         self.page.get_by_role(
@@ -466,18 +414,6 @@ class Positions:
         self.page.get_by_role(
             "link", name=f"Edit {position_code}", exact=True
         ).click()
-
-    def open_position_edit_page(self, position_id):
-        self.page.goto(
-            f"{self.page.url.split('/company/organization-structure/positions')[0]}"
-            f"/company/organization-structure/positions/{position_id}/edit"
-        )
-
-    def open_position_detail_page(self, position_id):
-        self.page.goto(
-            f"{self.page.url.split('/company/organization-structure/positions')[0]}"
-            f"/company/organization-structure/positions/{position_id}"
-        )
 
     def freeze_position(self):
         self.page.get_by_role(

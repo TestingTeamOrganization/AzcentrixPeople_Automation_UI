@@ -4,7 +4,6 @@ import re
 
 from playwright.sync_api import Page, expect
 
-
 class Positions:
     FIELDS = {"position_code": "Position code", "position_name": "Position name"}
 

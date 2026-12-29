@@ -5,7 +5,7 @@ import pytest
 
 from pageobject.login import LoginPage
 from pageobject.navigation.navigation_page import NavigationPage
-from pageobject.organization_structure.positions_page import Positions
+from pageobject.organization_structure.positions.positions_page import Positions
 
 # data/organization_structure_data/positions.json - one parametrized run per entry under "positions"
 POSITIONS_FILE = Path(__file__).resolve().parents[2] / "data" / "organization_structure_data" / "positions.json"

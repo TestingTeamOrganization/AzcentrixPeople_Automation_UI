@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from pageobject.navigation.navigation_page import NavigationPage
-from pageobject.organization_structure.positions_page import Positions
+from pageobject.organization_structure.positions.positions_page import Positions
 
 
 POSITIONS_CREATE_FILE = (

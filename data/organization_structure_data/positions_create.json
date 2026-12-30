@@ -1,0 +1,69 @@
+{
+  "positions": [
+    {
+      "id": "empty_then_valid_create",
+      "validation": {
+        "position_code": {
+          "expected": true,
+          "message": "Position code is required."
+        },
+        "position_name": {
+          "expected": true,
+          "message": "Position name is required."
+        },
+        "approved_headcount": {
+          "expected": false,
+          "message": "Approved headcount is required."
+        },
+        "legal_entity": {
+          "expected": true,
+          "message": "Legal entity is required."
+        },
+        "department": {
+          "expected": true,
+          "message": "Department is required."
+        },
+        "designation": {
+          "expected": true,
+          "message": "Designation is required."
+        }
+      },
+      "dependency_validation": {
+  "business_unit": {
+    "expected": true,
+    "unmapped_value": "IND261123114503 - ABC Tech",
+    "message": "No business units mapped to this legal entity."
+  }
+},
+      "mandatory_fields": {
+        "position_code": "PQA",
+        "position_name": "QA Automation Engineer E2E",
+        "approved_headcount": 1,
+        "effective_from": "15 January 2027",
+        "legal_entity": "L001 - AED",
+        "department": "DEP-001 - IT Support",
+        "designation": "DES-004 - QA Engineer"
+      },
+      "optional_fields": {
+        "position_type": "Permanent",
+        "description": "Edited description from data-driven testing",
+        "responsibilities": "Automation testing responsibilities",
+        "business_unit": "BU-001 - Software unit-Ascent",
+        "location": "LOC001 - Erode",
+        "sub_department": "SDEP-003 - Software Testing",
+        "grade": "GRD-004 - Level 1",
+        "cost_center": "CC-001 - ASC-ACC",
+        "employment_type": "EMPT-001 - Permanent",
+        "primary_reports_to": "IT head",
+        "dotted_line_reports_to": [
+          "Senior QA engineer"
+        ],
+        "effective_to": "31 March 2027"
+      },
+      "success": {
+        "expected": true,
+        "verification": "position_created"
+      }
+    }
+  ]
+}

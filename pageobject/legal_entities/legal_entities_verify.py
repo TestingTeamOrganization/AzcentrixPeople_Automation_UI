@@ -290,7 +290,7 @@ class LegalEntitiesVerify(LegalEntities):
         expect(section).to_be_visible()
 
         # Effective From - selected current date
-        expected_date = datetime.now().strftime("%d %b %Y").lstrip("0")
+        expected_date = datetime.now().strftime("%d-%m-%Y")
 
         self.verify_detail_field(section,"Effective from",expected_date)
 

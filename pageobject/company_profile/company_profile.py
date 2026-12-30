@@ -1,3 +1,4 @@
+import re
 from datetime import datetime
 
 from playwright.sync_api import Page, expect
@@ -32,6 +33,20 @@ class CompanyProfile:
         locator.select_option(value)
         # Assert the dropdown now shows the option we picked
         expect(locator).to_have_value(value)
+
+    def _local_phone_number(self, country_code_field, phone):
+        """Return the national number after validating the selected calling code."""
+        label = country_code_field.get_attribute("title")
+        if not label:
+            label = country_code_field.locator("option:checked").inner_text()
+        match = re.search(r"\+\d+", label)
+        if not match:
+            raise ValueError(f"Could not determine the calling code from {label!r}")
+
+        calling_code = match.group()
+        if not phone.startswith(calling_code):
+            raise ValueError(f"Phone number {phone!r} does not start with selected calling code {calling_code}")
+        return phone[len(calling_code):]
 
     def _check(self, locator, value):
         """Assert a text box or dropdown holds the expected value (retries until it does)."""
@@ -75,7 +90,7 @@ class CompanyProfile:
         # Filling the localization details
         self.fill_localization(data["localization"])
         # Filling the contact information
-        self.fill_contact_information(data["contact_information"])
+        self.fill_contact_information(data["contact_information"], data["localization"]["country"])
         # Filling the registered address
         self.fill_registered_address(data["registered_address"])
         # Setting the toggle and filling the corporate address
@@ -143,17 +158,18 @@ class CompanyProfile:
         # Financial year start day
         self._select(s.get_by_label("Financial year starts (day)"), data["financial_year_day"])
 
-    def fill_contact_information(self, data):
+    def fill_contact_information(self, data, country_code):
         """Official, alternate, HR, payroll and support contact details."""
         # Work only inside the Contact information section
         s = self._section("Contact information")
 
         # Official email
         self._fill(s.get_by_label("Official email"), data["official_email"])
-        # Official phone
-        self._fill(s.get_by_label("Official phone"), data["official_phone"])
-        # Alternate phone
-        self._fill(s.get_by_label("Alternate phone"), data["alternate_phone"])
+        for label, key in (("Official phone", "official_phone"), ("Alternate phone", "alternate_phone")):
+            phone_country = s.get_by_role("combobox", name=f"{label} country code", exact=True)
+            self._select(phone_country, country_code)
+            number = self._local_phone_number(phone_country, data[key])
+            self._fill(s.get_by_role("textbox", name=label, exact=True), number)
         # HR email
         self._fill(s.get_by_label("HR email"), data["hr_email"])
         # Payroll email
@@ -247,7 +263,7 @@ class CompanyProfile:
         # Asserting the localization details by comparing with the JSON
         self.verify_localization(data["localization"])
         # Asserting the contact information by comparing with the JSON
-        self.verify_contact_information(data["contact_information"])
+        self.verify_contact_information(data["contact_information"], data["localization"]["country"])
         # Asserting the registered address by comparing with the JSON
         self.verify_address("Registered address", data["registered_address"])
         # Asserting the toggle state and the corporate address by comparing with the JSON
@@ -312,15 +328,18 @@ class CompanyProfile:
         self._check(s.get_by_label("Financial year starts (month)"), data["financial_year_month"])
         self._check(s.get_by_label("Financial year starts (day)"), data["financial_year_day"])
 
-    def verify_contact_information(self, data):
+    def verify_contact_information(self, data, country_code):
         """Saved emails and phone numbers."""
         # Work only inside the Contact information section
         s = self._section("Contact information")
 
         # Each email and phone on the page must equal the value in the JSON
         self._check(s.get_by_label("Official email"), data["official_email"])
-        self._check(s.get_by_label("Official phone"), data["official_phone"])
-        self._check(s.get_by_label("Alternate phone"), data["alternate_phone"])
+        for label, key in (("Official phone", "official_phone"), ("Alternate phone", "alternate_phone")):
+            phone_country = s.get_by_role("combobox", name=f"{label} country code", exact=True)
+            self._check(phone_country, country_code)
+            number = self._local_phone_number(phone_country, data[key])
+            self._check(s.get_by_role("textbox", name=label, exact=True), number)
         self._check(s.get_by_label("HR email"), data["hr_email"])
         self._check(s.get_by_label("Payroll email"), data["payroll_email"])
         self._check(s.get_by_label("Support email"), data["support_email"])

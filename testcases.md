@@ -34,14 +34,24 @@ Run commands: `python -m pytest <file>` (see `pytest.ini` for markers: `smoke`, 
 
 ## 4. Positions — `tests/organization_structure/test_positions.py`
 
-Parametrized: one run per entry in `data/organization_structure_data/positions.json`. All four runs sign in, open Organization Structure > Positions, open **Add position**, enter the data, click submit, and check the required-field alerts. The entries have no `create` flag, so the position is **not saved** in these runs.
+Parametrized: one run per entry in `data/organization_structure_data/positions.json`. All four runs sign in, open Organization Structure > Positions, open **Add position**, enter the data, click **Create position**, check the required-field alerts, fill any flagged field with its value, then click **Cancel**. The form is never saved in these runs (see POS-05 for the test that saves).
 
 | ID | Test id (parameter) | Markers | Input | Expected result |
 |----|---------------------|---------|-------|-----------------|
-| POS-01 | `test_create_positions[both_required]` | smoke, regression | Position code and name left blank | Alerts "Position code is required." and "Position name is required." are both visible after submit. |
-| POS-02 | `test_create_positions[code_required]` | smoke, regression | Code blank, name "QA Engineer 2" | Only "Position code is required." is visible. The name alert is hidden. The name field keeps its value. |
-| POS-03 | `test_create_positions[name_required]` | smoke, regression | Code "POS-QA-03", name blank | Only "Position name is required." is visible. The code alert is hidden. The code field keeps its value. |
+| POS-01 | `test_create_positions[both_required]` | smoke, regression | Position code and name left blank | Alerts "Position code is required." and "Position name is required." are both visible after submit. After the code is filled, the name alert is still visible. |
+| POS-02 | `test_create_positions[code_required]` | smoke, regression | Code blank, name "QA Engineer 2" | Only "Position code is required." is visible. The name alert is hidden. The name field keeps "QA Engineer 2". The test then fills the code with "POS-QA-02". |
+| POS-03 | `test_create_positions[name_required]` | smoke, regression | Code "POS-QA-03", name blank | Only "Position name is required." is visible. The code alert is hidden. The code field keeps "POS-QA-03". The test then fills the name with "QA Engineer 3". |
 | POS-04 | `test_create_positions[both_filled]` | smoke, regression | Code "POS-QA-04", name "QA Engineer 4" | No required-field alert is visible. Both values stay in the fields. |
+
+### 4.1 Create and edit (POS-05)
+
+Source: `tests/organization_structure/test_positions_create.py`, function `test_create_position_flow`. Data: `data/organization_structure_data/positions_create.json`, entry `empty_then_valid_create`. Markers: smoke, regression.
+
+**This test saves a position on every run.**
+
+| ID | Test id (parameter) | Markers | Steps | Expected result |
+|----|---------------------|---------|-------|-----------------|
+| POS-05 | `test_create_position_flow[empty_then_valid_create]` | smoke, regression | 1. Sign in as admin one (shared browser) and open Organization Structure > Positions. Note the URL and row count.<br>2. Click **Add position**, then **Create position** with every field empty.<br>3. Enter code `PQA` plus a timestamp, name "QA Automation Engineer E2E" and approved headcount 1.<br>4. Select Legal entity "IND261123114503 - ABC Tech" (no business unit mapped), then "L001 - AED".<br>5. Select Department "DEP-001 - IT Support" and Designation "DES-004 - QA Engineer".<br>6. Set Primary reports to "IT head" and Dotted-line reports to "Senior QA engineer".<br>7. Pick Effective from "15 January 2027".<br>8. Click **Create position**.<br>9. Click **Edit**. Fill Position type "Permanent", Description, Responsibilities, Business unit "BU-001 - Software unit-Ascent", Location "LOC001 - Erode", Sub department "SDEP-003 - Software Testing", Grade "GRD-004 - Level 1", Cost center "CC-001 - ASC-ACC", Employment type "EMPT-001 - Permanent", and Effective to "31 March 2027". Click **Save changes**. | Step 2: the dialog stays open, the URL and row count do not change, and the alerts for Position code, Position name, Legal entity, Department and Designation are visible. Approved headcount has no alert. Step 4: "No business units mapped to this legal entity." is visible for the unmapped entity and hidden after L001 - AED is selected. Step 8: the dialog closes, a heading with the position name and the generated code are visible. Step 9: the **Overview** heading is shown. |
 
 ---
 
@@ -115,5 +125,38 @@ Note: DEA-02 to DEA-10 use the records created in CRUD-01 to CRUD-10. If a creat
 - **Test data:** all tests read from `data/`. Credentials come from `.env` (`<ENV>_ADMIN_ONE_*`). `data/Login-Credential.json` is not used.
 - **Environment:** choose with `--env dev|testing`. Browser with `--browser_name chrome|edge|firefox|webkit`.
 - **Unused fixture:** `test_valid_message_displayed` takes a `playwright` argument it does not use.
-- **Positions:** the position is never saved in the current data, because no entry sets `create: true`. Saving is not covered by a test.
+- **Positions:** POS-01 to POS-04 never save, because they cancel the form. POS-05 saves one position per run, with a unique code (`PQA` plus a timestamp). Nothing deletes it afterwards, so records accumulate in the environment.
 - **Organization masters:** the mapping and deactivation checks assume the create tests ran first in the same module run.
+
+---
+
+## 6. Coverage gaps (not automated)
+
+These scenarios have no test in `tests/`. Some have page-object methods ready but no test calling them. They are listed here so the gaps are visible. They are not test cases yet and have no IDs to run.
+
+**Login**
+- Sign-in with a wrong password or wrong company code. The error message is not checked.
+- Forgot password with an unknown login ID, or with empty fields.
+
+**Company profile**
+- Required-field validation on the Basic information and other sections.
+- Editing a profile that was already saved. Only the first save is covered.
+
+**Legal entity**
+- Empty-form validation, duplicate entity code, editing an entity, and deactivating an entity.
+
+**Positions**
+- Search, the Filters dialog (Clear all, Done), **Freeze**, and Next/Previous paging. The methods `search_position`, `apply_filters`, `clear_filters`, `freeze_position`, `next_page` and `previous_page` exist in `positions_page.py`, but no test calls them.
+- Opening an existing position in View or Edit mode outside the create flow (`view_position`, `edit_position`).
+- The list check `verify_position` (search by code, then check the row) is defined but never called. POS-05 checks only the Overview page after save.
+- "Effective from" as a required field: no alert check exists for it.
+- Duplicate position code.
+- Validation on the Edit form when required fields are cleared.
+- `positions_create.json` has `success.verification`. The code only compares that string to a fixed value. It does not check the record in the UI.
+
+**Organization masters**
+- Editing and reactivating an existing master.
+- Duplicate code on create.
+- The auto-generated code path (`manual_code: false`). No data file sets it.
+- Each master JSON has one entry, and only entry `[0]` runs. Other entries would never run.
+- Unmapping a single section on its own. Unmapping is only done inside the deactivation tests.

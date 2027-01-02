@@ -34,13 +34,15 @@
       },
       "effective_dates": {
         "effective_from": "16-11-2026",
+        "use_date_picker": false,
         "effective_to": ""
       },
       "default_entity": false,
       "statutory_registration": {
     "type": "IN_PAN",
     "number": "ABCDE1234F",
-    "effective_from": "today"
+    "effective_from": "today",
+    "use_date_picker": true
   }
     }
 

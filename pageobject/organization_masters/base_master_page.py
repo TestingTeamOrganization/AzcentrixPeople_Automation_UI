@@ -1,8 +1,9 @@
-import calendar
 import re
 from datetime import datetime
 
 from playwright.sync_api import Locator, Page, expect
+from pageobject.list_search import ListSearch
+from pageobject.date_picker import DatePicker
 
 
 class BaseMasterPage:
@@ -21,11 +22,14 @@ class BaseMasterPage:
 
     def __init__(self, page: Page):
         self.page = page
+        self.date_picker = DatePicker(page)
         # JSON keys follow the label: "employment type" -> employment_type_code / employment_type_name
         self._key = self.LABEL.replace(" ", "_")
         # Every form locator is scoped to this dialog, so nothing on the list page behind it can match
         self.dialog = page.get_by_role("dialog", name=f"Add {self.LABEL}", exact=True).last
         self.toast = page.locator(".toaster .toast__text")
+        # Shared list search (works for both search designs)
+        self.list_search = ListSearch(page)
         self.created_code = None
 
     # ------------------------------------------------------------------
@@ -43,9 +47,13 @@ class BaseMasterPage:
         code = self.fill_basic_information(basic)
         self.fill_extra_fields(data)
         self.fill_description(data["description"])
-        self.select_effective_from()
+        effective_dates = data.get("effective_dates", {})
+        use_date_picker = effective_dates.get("use_date_picker", True)
+        self.select_effective_from(
+            effective_dates.get("effective_from"), use_date_picker=use_date_picker)
         if self.HAS_EFFECTIVE_TO:
-            self.select_effective_to()
+            self.select_effective_to(
+                effective_dates.get("effective_to"), use_date_picker=use_date_picker)
         self.fill_display_order(data["display_order"])
         self.submit()
 
@@ -124,30 +132,15 @@ class BaseMasterPage:
     def fill_display_order(self, value):
         self._fill(self.dialog.get_by_role("spinbutton", name="Display order"), value)
 
-    def _open_calendar(self, label):
-        """Open the calendar behind a date field; returns (trigger button, calendar dialog)."""
-        trigger = self.dialog.locator(".field").filter(
-            has=self.page.locator("label", has_text=label)
-        ).locator("button.date-field__trigger")
-        trigger.scroll_into_view_if_needed()
-        trigger.click()
-        # The calendar is not inside the form dialog, so look for it on the page
-        return trigger, self.page.get_by_role("dialog", name=f"{label} calendar")
+    def select_effective_from(self, json_value=None, use_date_picker=True):
+        self.date_picker.select_date(
+            "Effective from", "today", use_date_picker=use_date_picker,
+            json_value=json_value, scope=self.dialog)
 
-    def select_effective_from(self):
-        trigger, calendar_box = self._open_calendar("Effective from")
-        calendar_box.get_by_role("button", name="Today", exact=True).click()
-        # The placeholder style goes away once a date is chosen
-        expect(trigger).not_to_have_class(re.compile(r"date-field__trigger--empty"))
-
-    def select_effective_to(self):
-        # Last day of the current month, so it is never before Effective from
-        today = datetime.now()
-        last_day = calendar.monthrange(today.year, today.month)[1]
-        trigger, calendar_box = self._open_calendar("Effective to")
-        # Exact text match, so "3" can never be picked instead of "31"
-        calendar_box.locator("button").filter(has_text=re.compile(rf"^{last_day}$")).click()
-        expect(trigger).not_to_have_class(re.compile(r"date-field__trigger--empty"))
+    def select_effective_to(self, json_value=None, use_date_picker=True):
+        self.date_picker.select_date(
+            "Effective to", "month_end", use_date_picker=use_date_picker,
+            json_value=json_value, scope=self.dialog)
 
     def submit(self):
         self.dialog.get_by_role("button", name=f"Create {self.LABEL}", exact=True).click()
@@ -172,7 +165,7 @@ class BaseMasterPage:
         expect(self.dialog).not_to_be_visible()
 
         # Search by name, then find this run's row by its unique code (older runs share the name)
-        self.page.get_by_role("searchbox", name="Search").fill(name)
+        self.list_search.search(name)
         row = self.page.get_by_role("row").filter(
             has_text=code)
         expect(row).to_be_visible()

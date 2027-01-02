@@ -1,6 +1,5 @@
 
 import re
-from datetime import datetime
 from playwright.sync_api import expect
 
 from pageobject.legal_entities.legal_entities import LegalEntities
@@ -259,17 +258,13 @@ class LegalEntitiesVerify(LegalEntities):
         # Fill PAN Number
         form.get_by_role( "textbox", name="Number").fill(registration["number"])
 
-        # Open Effective From Calendar
-        effective_from = form.locator('button.date-field__trigger[aria-required="true"]')
-
-        effective_from.click()
-
-        # Select Current Date
-        calendar = self.page.get_by_role("dialog", name=re.compile("calendar", re.IGNORECASE))
-
-        expect(calendar).to_be_visible()
-
-        calendar.get_by_role("button", name="Today",exact=True).click()
+        self.date_picker.select_date(
+            "Effective from",
+            "today",
+            use_date_picker=registration.get("use_date_picker", registration["effective_from"] == "today"),
+            json_value=registration["effective_from"],
+            scope=form,
+        )
 
         # Add Registration
         form.get_by_role("button", name="Add registration",exact=True).click()
@@ -289,8 +284,13 @@ class LegalEntitiesVerify(LegalEntities):
 
         expect(section).to_be_visible()
 
-        # Effective From - selected current date
-        expected_date = datetime.now().strftime("%d-%m-%Y")
+        # Effective From - dynamic picker value or the explicit JSON date
+        effective_dates = data["effective_dates"]
+        expected_source = (
+            "today" if effective_dates.get("use_date_picker", True)
+            else effective_dates["effective_from"]
+        )
+        expected_date = self.date_picker.parse_date(expected_source).strftime("%d-%m-%Y")
 
         self.verify_detail_field(section,"Effective from",expected_date)
 

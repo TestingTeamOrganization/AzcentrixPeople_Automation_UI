@@ -2,6 +2,8 @@ import re
 from datetime import datetime, timedelta
 
 from playwright.sync_api import Page, expect
+from pageobject.list_search import ListSearch
+from pageobject.date_picker import DatePicker
 
 
 class OrganizationMasterMappings:
@@ -17,6 +19,10 @@ class OrganizationMasterMappings:
         self.page = page
         self.drawer = page.get_by_role("dialog", name="Mappings").last
         self.toast = page.locator(".toaster .toast__text")
+        self.date_picker = DatePicker(page)
+        # Shared list search (works for both search designs)
+        self.list_search = ListSearch(page)
+
 
     # ------------------------------------------------------------------
     # Open / close
@@ -25,7 +31,7 @@ class OrganizationMasterMappings:
     def open_for(self, record_code):
         """On a master's list page: find the record by its unique code and open its Mappings panel."""
         # Search by code: names repeat across runs, the code never does
-        self.page.get_by_role("searchbox", name=re.compile(r"^Search")).fill(record_code)
+        self.list_search.search(record_code)
         row = self.page.get_by_role("row").filter(
             has_text=record_code)
         expect(row).to_be_visible()
@@ -68,26 +74,28 @@ class OrganizationMasterMappings:
     def assert_no_match_for_past_effective_from(self, title, record_code):
         """A past effective-from date must exclude the business unit from mapping search results."""
         section = self.section(title)
-        date_trigger = section.locator("button.date-field__trigger")
-        date_trigger.click(force=True)
-        calendar_box = self.page.get_by_role("dialog", name=re.compile("calendar", re.IGNORECASE)).last
-        expect(calendar_box).to_be_visible()
-
         today = datetime.now().date()
         past_date = today - timedelta(days=1)
-        if past_date.month != today.month:
-            calendar_box.get_by_role("button", name="Previous month", exact=True).click()
-        calendar_box.get_by_role(
-            "button", name=f"{past_date.day} {past_date:%B %Y}", exact=True
-        ).click()
+        self.date_picker.select_date(
+            "Mapping effective from",
+            "today",
+            use_date_picker=False,
+            json_value=past_date.isoformat(),
+            scope=section,
+        )
 
         search = section.get_by_role("searchbox", name=f"Search {title.lower()}")
         search.fill(record_code)
         expect(section.get_by_text("No matches.", exact=True)).to_be_visible()
 
         search.fill("")
-        date_trigger.click()
-        calendar_box.get_by_role("button", name="Today", exact=True).click()
+        self.date_picker.select_date(
+            "Mapping effective from",
+            "today",
+            use_date_picker=True,
+            json_value=past_date.isoformat(),
+            scope=section,
+        )
 
     def _set_mapping(self, title, record_code, toast_text, mapped):
         """Shared by map_record / unmap_record: only the wanted checkbox state and the count change differ."""

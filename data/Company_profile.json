@@ -11,6 +11,7 @@
         "industry": "INFORMATION_TECHNOLOGY",
         "registration_number": "REG123456",
         "incorporation_date": "today",
+        "use_date_picker": true,
         "website": "https://www.abctech.com"
       },
       "localization": {

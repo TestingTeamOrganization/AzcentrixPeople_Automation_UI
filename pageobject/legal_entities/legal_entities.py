@@ -2,11 +2,14 @@ from datetime import datetime
 
 from playwright.sync_api import Page, expect
 
+from pageobject.date_picker import DatePicker
+
 class LegalEntities:
 
 
     def __init__(self, page):
         self.page =page
+        self.date_picker = DatePicker(page)
 
     def fill_legal_entity(self, data):
         """Fill the legal entity using JSON data."""
@@ -22,7 +25,11 @@ class LegalEntities:
 
         self.set_default_entity(data["default_entity"])
 
-        self.select_effective_date()
+        effective_dates = data["effective_dates"]
+        self.select_effective_date(
+            effective_dates["effective_from"],
+            use_date_picker=effective_dates.get("use_date_picker", True),
+        )
 
         self.submit_entity()
         self.verify_form_visible()
@@ -97,17 +104,10 @@ class LegalEntities:
         self.page.get_by_role("switch", name="Make this the default"
         ).set_checked(value)
 
-    def select_effective_date(self):
-        # Open Effective From calendar
-        trigger = self.page.locator(".field").filter(has=self.page.locator("label", has_text="Effective from")).locator(
-            "button.date-field__trigger")
-        # Trigger sits below the fold on a 720px-high viewport; bring it into view first
-        trigger.scroll_into_view_if_needed()
-        trigger.click()
-
-        # Select current date using Today button
-        self.page.get_by_role("dialog", name="Effective from calendar").get_by_role(
-            "button", name="Today").click()
+    def select_effective_date(self, json_value, use_date_picker=True):
+        self.date_picker.select_date(
+            "Effective from", "today", use_date_picker=use_date_picker,
+            json_value=json_value)
 
     def submit_entity(self):
         self.page.get_by_role("button", name="Create legal entity"

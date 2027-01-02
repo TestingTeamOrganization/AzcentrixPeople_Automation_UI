@@ -1,6 +1,7 @@
 import re
 
 from playwright.sync_api import Page, expect
+from pageobject.list_search import ListSearch
 
 
 class MasterDeactivation:
@@ -13,6 +14,8 @@ class MasterDeactivation:
     def __init__(self, page: Page):
         self.page = page
         self.toast = page.locator(".toaster .toast__text")
+        # Shared list search (works for both search designs)
+        self.list_search = ListSearch(page)
         self.dialog = None          # set by open_dialog()
         self.code = None
 
@@ -22,7 +25,7 @@ class MasterDeactivation:
 
     def find_row(self, record_code):
         """Search the list by the record's unique code and return its row."""
-        self.page.get_by_role("searchbox", name=re.compile(r"^Search")).fill(record_code)
+        self.list_search.search(record_code)
         row = self.page.get_by_role("row").filter(
             has_text=record_code)
         expect(row).to_be_visible()
@@ -54,15 +57,15 @@ class MasterDeactivation:
         self.dialog.get_by_role("button", name="Deactivate", exact=True).click()
 
     def assert_blocked_by_mappings(self, reason, mapped_count):
-        """Deactivate is refused while mappings exist: the dialog stays open and shows the mapping count. Then Cancel."""
+        """Deactivate is refused while mappings exist: verify the listed mappings, then Cancel."""
         self._enter_reason_and_confirm(reason)
 
         # Still open = nothing was deactivated
         expect(self.dialog).to_be_visible()
         expect(self.toast.filter(has_text=f"{self.code} deactivated.")).to_have_count(0)
 
-        # The message shows how many mappings exist (a standalone number, e.g. "3")
-        expect(self.dialog).to_contain_text(re.compile(rf"\b{mapped_count}\b"))
+        active_mappings = self.dialog.get_by_role("list", name="Active mappings")
+        expect(active_mappings.get_by_role("listitem")).to_have_count(mapped_count)
 
         self.dialog.get_by_role("button", name="Cancel", exact=True).click()
         expect(self.dialog).not_to_be_visible()

@@ -1,21 +1,37 @@
 import calendar as cal
 from datetime import date, datetime
 
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Locator, Page, expect
 
 
 class DatePicker:
     def __init__(self, page: Page):
         self.page = page
 
-    def select_date(self, label: str, value: str) -> None:
+    def select_date(
+        self,
+        label: str,
+        value: str,
+        use_date_picker: bool = True,
+        json_value: str | None = None,
+        scope: Locator | None = None,
+    ) -> None:
         """
         label: 'Effective from' or 'Effective to'
-        value: 'today', 'month_end', '15 January 2027' or '2027-01-15'
+        value: picker value such as 'today' or 'month_end'
+        use_date_picker: true uses value; false uses json_value
+        json_value: explicit JSON date, used when use_date_picker is false
+        scope: optional container when the page has repeated date labels
         """
-        target = self._parse(value)
+        if not isinstance(use_date_picker, bool):
+            raise TypeError("use_date_picker must be a boolean")
+        selected_value = value if use_date_picker else json_value
+        if selected_value is None:
+            raise ValueError("json_value is required when use_date_picker is false")
+        target = self.parse_date(selected_value)
 
-        trigger = self.page.locator(".field").filter(
+        container = scope if scope is not None else self.page
+        trigger = container.locator(".field").filter(
             has=self.page.locator("label", has_text=label)
         ).locator("button.date-field__trigger")
         calendar = self.page.get_by_role(
@@ -28,6 +44,12 @@ class DatePicker:
         self.page.wait_for_timeout(500)
         trigger.press("Enter")
         expect(calendar).to_be_visible()
+
+        if use_date_picker and selected_value == "today":
+            calendar.get_by_role("button", name="Today", exact=True).click()
+            expect(calendar).to_be_hidden()
+            expect(trigger).to_contain_text(f"{target:%d-%m-%Y}")
+            return
 
         # Navigate to the required month
         title = calendar.locator(".datepicker__title")
@@ -51,13 +73,13 @@ class DatePicker:
         expect(trigger).to_contain_text(f"{target:%d-%m-%Y}")
 
     @staticmethod
-    def _parse(value: str) -> date:
+    def parse_date(value: str) -> date:
         today = date.today()
         if value == "today":
             return today
         if value == "month_end":
             return today.replace(day=cal.monthrange(today.year, today.month)[1])
-        for fmt in ("%d %B %Y", "%Y-%m-%d"):
+        for fmt in ("%d %B %Y", "%Y-%m-%d", "%d-%m-%Y"):
             try:
                 return datetime.strptime(value, fmt).date()
             except ValueError:

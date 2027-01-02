@@ -1,7 +1,8 @@
 import re
-from datetime import datetime
 
 from playwright.sync_api import Page, expect
+
+from pageobject.date_picker import DatePicker
 
 
 class CompanyProfile:
@@ -9,6 +10,7 @@ class CompanyProfile:
 
     def __init__(self, page: Page):
         self.page = page
+        self.date_picker = DatePicker(page)
 
     # ----------------------------------------
     # Helpers
@@ -114,27 +116,21 @@ class CompanyProfile:
         # Registration number
         self._fill(s.get_by_label("Registration number"), data["registration_number"])
         # Incorporation date, chosen from the calendar
-        self.select_incorporation_date(data["incorporation_date"])
+        self.select_incorporation_date(
+            data["incorporation_date"],
+            use_date_picker=data.get("use_date_picker", data["incorporation_date"] == "today"),
+        )
         # Website
         self._fill(s.get_by_label("Website"), data["website"])
 
-    def select_incorporation_date(self, value):
-        """Pick today's date from the calendar (future dates are disabled)."""
-        assert value == "today", "Only 'today' is supported (future dates are disabled)"
-
-        # Find the date button that belongs to the "Incorporation date" label
-        trigger = self.page.locator(".field").filter(
-            has=self.page.locator("label", has_text="Incorporation date")
-        ).locator("button.date-field__trigger")
-        # Open the calendar
-        trigger.click()
-
-        # Click the Today button inside the Incorporation date calendar
-        self.page.get_by_role("dialog", name="Incorporation date calendar").get_by_role(
-            "button", name="Today", exact=True).click()
-
-        # The empty placeholder style goes away once a date is chosen
-        expect(trigger).not_to_have_class(r"/date-field__trigger--empty/")
+    def select_incorporation_date(self, value, use_date_picker=True):
+        """Choose today's date or the explicit date from JSON."""
+        self.date_picker.select_date(
+            "Incorporation date",
+            value,
+            use_date_picker=use_date_picker,
+            json_value=value,
+        )
 
     def fill_localization(self, data):
         """Country, currency, language, timezone, date and number formats, financial year start."""
@@ -293,8 +289,6 @@ class CompanyProfile:
 
     def verify_incorporation_date(self, value, date_format):
         """The date button shows the saved date in the company's date format."""
-        assert value == "today", "Only 'today' is supported"
-
         # Map the app's date format name to Python's format codes
         formats = {
             "DD-MM-YYYY": "%d-%m-%Y",
@@ -304,8 +298,7 @@ class CompanyProfile:
             "DD.MM.YYYY": "%d.%m.%Y",
             "DD MMM YYYY": "%d %b %Y",
         }
-        # Today's date written in that format, for example 19-11-2026
-        expected = datetime.now().strftime(formats[date_format])
+        expected = self.date_picker.parse_date(value).strftime(formats[date_format])
 
         # Assert the date button text equals the expected date
         trigger = self.page.locator(".field").filter(

@@ -28,12 +28,12 @@ class BusinessUnits(BaseMasterPage):
         entity_code = data["legal_entity"].split(" - ", 1)[0]
         expect(legal_entity).to_have_attribute("title", re.compile(rf"^{re.escape(entity_code)} - "))
 
-        # Effective from = today. The app shows "28 Dec 2026"; the older screen showed "Dec 28, 2026".
-        # Both are accepted, and the day has no leading zero.
+        # Effective from = today; the displayed format follows the company date format.
         today = datetime.now()
         day, month, year = today.day, f"{today:%b}", today.year
+        numeric_date = today.strftime("%d-%m-%Y")
         expect(row.locator('td[data-label="Effective"]')).to_have_text(
-            re.compile(rf"^({day} {month} {year}|{month} {day}, {year})"))
+            re.compile(rf"^({re.escape(numeric_date)}|{day} {month} {year}|{month} {day}, {year})"))
 
         # A new record is Active
         expect(row.locator('td[data-label="Status"]')).to_have_text("Active")
